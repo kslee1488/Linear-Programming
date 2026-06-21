@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Linear Programming Explorer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        canvas {
+            touch-action: none; /* Prevents scrolling while dragging on touch devices */
+        }
+        .glow {
+            box-shadow: 0 0 20px 5px rgba(34, 197, 94, 0.4);
+        }
+        .math-font {
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 lg:p-8">
+
+    <!-- Name Entry Modal -->
+    <div id="quiz-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center">
+        <div class="bg-white p-8 rounded-2xl shadow-2xl max-w-md w-full">
+            <h2 class="text-2xl font-bold text-indigo-700 mb-4">Enter Quiz Mode</h2>
+            <p class="text-slate-600 mb-6">Test your linear programming skills! Find the optimal solution for random scenarios.</p>
+            <input type="text" id="player-name-input" placeholder="Your Name" class="w-full border-2 border-slate-200 rounded-lg p-3 mb-6 focus:border-indigo-500 focus:outline-none text-lg">
+            <div class="flex justify-end gap-3">
+                <button id="btn-cancel-quiz" class="px-5 py-2.5 text-slate-600 font-medium hover:bg-slate-100 rounded-lg transition-colors">Cancel</button>
+                <button id="btn-start-quiz" class="px-5 py-2.5 bg-indigo-600 text-white font-medium hover:bg-indigo-700 rounded-lg transition-colors">Start Quiz</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-6xl w-full bg-white rounded-2xl shadow-xl overflow-hidden flex flex-col lg:flex-row border border-slate-200">
+        
+        <!-- Sidebar Explanation -->
+        <div class="w-full lg:w-1/3 p-6 lg:p-8 bg-slate-50 border-r border-slate-200 flex flex-col">
+            
+            <div class="flex justify-between items-start mb-2">
+                <h1 class="text-3xl font-bold text-indigo-700">Linear Programming</h1>
+                <button id="btn-enter-quiz" class="bg-amber-100 text-amber-700 border border-amber-300 px-3 py-1.5 rounded-md text-sm font-bold shadow-sm hover:bg-amber-200 transition-colors">Quiz Mode</button>
+            </div>
+            
+            <!-- Quiz Stats Banner -->
+            <div id="quiz-stats" class="hidden bg-indigo-600 text-white rounded-lg p-4 mb-4 flex justify-between items-center shadow-md">
+                <div class="font-medium">Player: <span id="display-player-name" class="font-bold text-indigo-100"></span></div>
+                <div class="font-medium text-amber-300">Score: <span id="display-score" class="font-bold text-xl">0 / 0</span></div>
+            </div>
+
+            <p class="text-slate-600 mb-6 text-sm" id="mode-description">Find the optimal outcome in a mathematical model given a set of constraints.</p>
+            
+            <div class="space-y-6 flex-grow">
+                <div>
+                    <h2 class="text-lg font-semibold border-b pb-1 mb-2">The Scenario</h2>
+                    <p class="text-sm text-slate-700">
+                        You build <strong>Robots (x)</strong> and <strong>Drones (y)</strong>. 
+                        You want to maximize your profit, but you have limited materials and time.
+                    </p>
+                </div>
+
+                <div>
+                    <h2 class="text-lg font-semibold border-b pb-1 mb-2">Objective (Maximize)</h2>
+                    <div id="explore-sliders" class="space-y-3 mb-3">
+                        <div>
+                            <label class="text-sm text-slate-700 flex justify-between">
+                                <span>Robot Profit ($)</span>
+                                <span id="val-profit-robot" class="font-bold">30</span>
+                            </label>
+                            <input type="range" id="input-profit-robot" min="0" max="100" value="30" class="w-full accent-indigo-600">
+                        </div>
+                        <div>
+                            <label class="text-sm text-slate-700 flex justify-between">
+                                <span>Drone Profit ($)</span>
+                                <span id="val-profit-drone" class="font-bold">20</span>
+                            </label>
+                            <input type="range" id="input-profit-drone" min="0" max="100" value="20" class="w-full accent-indigo-600">
+                        </div>
+                    </div>
+                    <p class="math-font text-indigo-600 bg-indigo-50 p-2 rounded text-center" id="equation-profit">P = 30x + 20y</p>
+                </div>
+
+                <div>
+                    <h2 class="text-lg font-semibold border-b pb-1 mb-2">Constraints (Limits)</h2>
+                    <ul class="text-sm text-slate-700 space-y-3">
+                        <li>
+                            <strong class="text-blue-600">1. Resource A (Blue):</strong><br>
+                            <span class="math-font bg-blue-50 px-2 py-1 rounded inline-block mt-1" id="eq-c1">1x + 1y ≤ 6</span>
+                        </li>
+                        <li>
+                            <strong class="text-purple-600">2. Resource B (Purple):</strong><br>
+                            <span class="math-font bg-purple-50 px-2 py-1 rounded inline-block mt-1" id="eq-c2">2x + 1y ≤ 8</span>
+                        </li>
+                        <li>
+                            <strong class="text-slate-500">3. Physical Reality:</strong> Can't make negative toys.<br>
+                            <span class="math-font bg-slate-100 px-2 py-1 rounded inline-block mt-1">x ≥ 0, y ≥ 0</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <div id="explore-instructions" class="mt-8 bg-indigo-100 text-indigo-800 p-4 rounded-xl text-sm font-medium border border-indigo-200 shadow-inner">
+                <p>👉 <strong>Goal:</strong> Drag the black dot on the graph to find the combination of (x, y) that yields the highest profit without breaking the constraints.</p>
+            </div>
+
+            <!-- Quiz Actions -->
+            <div id="quiz-actions" class="mt-8 hidden flex flex-col gap-3">
+                <button id="btn-submit-answer" class="w-full bg-green-500 text-white font-bold py-3 rounded-xl shadow-lg hover:bg-green-600 transition-colors text-lg">Submit Answer</button>
+                <button id="btn-next-question" class="w-full bg-indigo-600 text-white font-bold py-3 rounded-xl shadow-lg hover:bg-indigo-700 transition-colors text-lg hidden">Next Question</button>
+                <button id="btn-exit-quiz" class="w-full text-slate-500 font-medium py-2 hover:bg-slate-200 rounded-lg transition-colors text-sm mt-2">Exit Quiz Mode</button>
+            </div>
+        </div>
+
+        <!-- Interactive Canvas Area -->
+        <div class="w-full lg:w-2/3 p-6 lg:p-8 flex flex-col">
+            
+            <!-- Dynamic Dashboard -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                <div class="bg-slate-100 p-3 rounded-lg border border-slate-200">
+                    <div class="text-xs text-slate-500 uppercase tracking-wide font-bold">Robots (x)</div>
+                    <div class="text-2xl font-bold" id="val-x">0.0</div>
+                </div>
+                <div class="bg-slate-100 p-3 rounded-lg border border-slate-200">
+                    <div class="text-xs text-slate-500 uppercase tracking-wide font-bold">Drones (y)</div>
+                    <div class="text-2xl font-bold" id="val-y">0.0</div>
+                </div>
+                <div class="bg-blue-50 p-3 rounded-lg border border-blue-200" id="card-c1">
+                    <div class="text-xs text-blue-600 uppercase tracking-wide font-bold">Res. A Used</div>
+                    <div class="text-xl font-bold text-blue-800" id="val-c1">0.0 / 6</div>
+                </div>
+                <div class="bg-purple-50 p-3 rounded-lg border border-purple-200" id="card-c2">
+                    <div class="text-xs text-purple-600 uppercase tracking-wide font-bold">Res. B Used</div>
+                    <div class="text-xl font-bold text-purple-800" id="val-c2">0.0 / 8</div>
+                </div>
+            </div>
+
+            <!-- Profit Banner -->
+            <div class="bg-slate-900 text-white p-4 rounded-xl mb-6 flex justify-between items-center transition-all duration-300" id="profit-banner">
+                <div>
+                    <div class="text-slate-400 text-sm font-semibold uppercase tracking-wider">Current Profit</div>
+                    <div class="text-3xl font-bold math-font tracking-tight text-green-400" id="val-profit">$0</div>
+                </div>
+                <div class="text-right hidden sm:block">
+                    <div class="text-sm font-medium text-slate-300" id="status-text">Valid Configuration</div>
+                    <div class="text-xs text-slate-500 mt-1">Green area = Feasible Region</div>
+                </div>
+            </div>
+
+            <!-- Canvas Container -->
+            <div class="flex-grow flex items-center justify-center relative bg-white border-2 border-slate-100 rounded-xl overflow-hidden" id="canvas-container" style="min-height: 400px;">
+                <canvas id="lp-canvas" class="cursor-grab active:cursor-grabbing"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('lp-canvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('canvas-container');
+
+        // UI Elements
+        const elX = document.getElementById('val-x');
+        const elY = document.getElementById('val-y');
+        const elC1 = document.getElementById('val-c1');
+        const elC2 = document.getElementById('val-c2');
+        const cardC1 = document.getElementById('card-c1');
+        const cardC2 = document.getElementById('card-c2');
+        const elProfit = document.getElementById('val-profit');
+        const profitBanner = document.getElementById('profit-banner');
+        const statusText = document.getElementById('status-text');
+
+        const inputProfitRobot = document.getElementById('input-profit-robot');
+        const inputProfitDrone = document.getElementById('input-profit-drone');
+        const valProfitRobot = document.getElementById('val-profit-robot');
+        const valProfitDrone = document.getElementById('val-profit-drone');
+        const equationProfit = document.getElementById('equation-profit');
+
+        // Quiz Elements
+        const modal = document.getElementById('quiz-modal');
+        const btnEnterQuiz = document.getElementById('btn-enter-quiz');
+        const btnCancelQuiz = document.getElementById('btn-cancel-quiz');
+        const btnStartQuiz = document.getElementById('btn-start-quiz');
+        const playerNameInput = document.getElementById('player-name-input');
+        const quizStats = document.getElementById('quiz-stats');
+        const displayPlayerName = document.getElementById('display-player-name');
+        const displayScore = document.getElementById('display-score');
+        const exploreSliders = document.getElementById('explore-sliders');
+        const exploreInstructions = document.getElementById('explore-instructions');
+        const quizActions = document.getElementById('quiz-actions');
+        const btnSubmitAnswer = document.getElementById('btn-submit-answer');
+        const btnNextQuestion = document.getElementById('btn-next-question');
+        const btnExitQuiz = document.getElementById('btn-exit-quiz');
+        const eqC1 = document.getElementById('eq-c1');
+        const eqC2 = document.getElementById('eq-c2');
+        const modeDescription = document.getElementById('mode-description');
+
+        // Canvas setup for high-DPI displays
+        let width, height;
+        const GRID_MAX = 10; // Max coordinate value for axes
+        const MARGIN = 50;   // Margin in pixels
+        
+        function resizeCanvas() {
+            const rect = container.getBoundingClientRect();
+            // Make it square based on the smaller dimension to fit
+            const size = Math.min(rect.width, rect.height, 600);
+            
+            canvas.style.width = size + 'px';
+            canvas.style.height = size + 'px';
+            
+            // Set actual size in memory (scaled for retina displays)
+            const scale = window.devicePixelRatio || 1;
+            canvas.width = size * scale;
+            canvas.height = size * scale;
+            
+            ctx.scale(scale, scale);
+            width = size;
+            height = size;
+            
+            draw();
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // State variables
+        let point = { x: 2, y: 2 }; // Initial user point (Robots, Drones)
+        let isDragging = false;
+        
+        let profitRobot = 30;
+        let profitDrone = 20;
+        
+        // Dynamic Constraints: a*x + b*y <= c
+        let c1 = { a: 1, b: 1, c: 6 };
+        let c2 = { a: 2, b: 1, c: 8 };
+
+        // Quiz State
+        let isQuizMode = false;
+        let playerName = "";
+        let correctAnswers = 0;
+        let questionsAttempted = 0;
+        let questionAnswered = false;
+        let quizTimeout = null;
+
+        // --- CLOUD SYNC SETTINGS ---
+        // Replace this URL with your deployed Google Apps Script Web App URL
+        const GAS_URL = "https://script.google.com/macros/s/AKfycbzQ-EHZSRLsT-41rgOd_6VoJYBC2g0F5_GNC0QtbynYuQQTCWmLdRkHsydarw-b5tr8/exec";
+
+        function syncScoreToCloud() {
+            if (!isQuizMode || !GAS_URL || GAS_URL.includes("YOUR_GOOGLE_APPS_SCRIPT")) return;
+            
+            const data = {
+                name: playerName,
+                score: correctAnswers,
+                attempted: questionsAttempted,
+                timestamp: new Date().toLocaleString()
+            };
+
+            // Send as text/plain to bypass strict CORS preflight requirements
+            fetch(GAS_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(data)
+            }).catch(err => console.error("Error syncing to cloud:", err));
+        }
+
+        // The corner points (vertices) of the feasible region
+        let vertices = [];
+        let optimalPoint = {x: 2, y: 4};
+
+        function getIntersection(l1, l2) {
+            const det = l1.a * l2.b - l2.a * l1.b;
+            if (det === 0) return null;
+            return {
+                x: (l1.c * l2.b - l2.c * l1.b) / det,
+                y: (l1.a * l2.c - l2.a * l1.c) / det
+            };
+        }
+
+        function updateVertices() {
+            vertices = [{x: 0, y: 0}];
+            
+            const xInt1 = c1.c / c1.a;
+            const xInt2 = c2.c / c2.a;
+            vertices.push({x: Math.min(xInt1, xInt2), y: 0});
+            
+            const intPoint = getIntersection(c1, c2);
+            if (intPoint && intPoint.x > 0 && intPoint.y > 0) {
+                vertices.push(intPoint);
+            }
+            
+            const yInt1 = c1.c / c1.b;
+            const yInt2 = c2.c / c2.b;
+            vertices.push({x: 0, y: Math.min(yInt1, yInt2)});
+        }
+
+        function calculateOptimal() {
+            let maxP = -1;
+            optimalPoint = {x: 0, y: 0};
+            for (const v of vertices) {
+                const p = profitRobot * v.x + profitDrone * v.y;
+                if (p > maxP) {
+                    maxP = p;
+                    optimalPoint = {x: v.x, y: v.y};
+                }
+            }
+        }
+        
+        function generateRandomProblem() {
+            // Guarantee integer intersections and intercepts
+            // Steep line: a1*x + 1*y = c_val1
+            // Shallow line: 1*x + b2*y = c_val2
+            const a1 = Math.floor(Math.random() * 2) + 2; // 2 or 3
+            const b2 = Math.floor(Math.random() * 2) + 2; // 2 or 3
+            
+            // Multipliers to ensure intersection point (x0, y0) gives integer intercepts
+            const k_x = Math.floor(Math.random() * 2) + 1; // 1 or 2
+            const k_y = Math.floor(Math.random() * 2) + 1; // 1 or 2
+            
+            const x0 = k_x * b2; // Will be 2, 3, 4, or 6
+            const y0 = k_y * a1; // Will be 2, 3, 4, or 6
+            
+            const c_val1 = a1 * x0 + 1 * y0;
+            const c_val2 = 1 * x0 + b2 * y0;
+            
+            // Shuffle which is C1 and C2 for random color mapping (Blue vs Purple)
+            if (Math.random() > 0.5) {
+                c1 = { a: a1, b: 1, c: c_val1 };
+                c2 = { a: 1, b: b2, c: c_val2 };
+            } else {
+                c1 = { a: 1, b: b2, c: c_val2 };
+                c2 = { a: a1, b: 1, c: c_val1 };
+            }
+
+            // Determine Target Solution Type based on probabilities (20:60:20)
+            const rand = Math.random();
+            
+            if (rand < 0.20) {
+                // 20% Chance: Target is x-intercept. 
+                // Objective must be steeper than the steep constraint (a1/1).
+                // So profitRobot/profitDrone > a1 => profitRobot > a1 * profitDrone
+                const q_base = Math.floor(Math.random() * 3) + 1; // 1 to 3
+                profitDrone = q_base * 10;
+                profitRobot = (a1 * q_base + Math.floor(Math.random() * 2) + 1) * 10;
+            } else if (rand > 0.80) {
+                // 20% Chance: Target is y-intercept. 
+                // Objective must be shallower than the shallow constraint (1/b2).
+                // So profitRobot/profitDrone < 1/b2 => profitDrone > b2 * profitRobot
+                const p_base = Math.floor(Math.random() * 3) + 1; // 1 to 3
+                profitRobot = p_base * 10;
+                profitDrone = (b2 * p_base + Math.floor(Math.random() * 2) + 1) * 10;
+            } else {
+                // 60% Chance: Target is intersection. 
+                // Objective slope between steep and shallow constraints.
+                // Linear combination of their normal vectors guarantees this.
+                const w1 = Math.floor(Math.random() * 2) + 1;
+                const w2 = Math.floor(Math.random() * 2) + 1;
+                profitRobot = (w1 * a1 + w2 * 1) * 10;
+                profitDrone = (w1 * 1 + w2 * b2) * 10;
+            }
+            
+            // Reset user point to origin
+            point = { x: 0, y: 0 };
+            questionAnswered = false;
+
+            updateVertices();
+            calculateOptimal();
+            updateUITexts();
+        }
+
+        function updateUITexts() {
+            equationProfit.innerText = `P = ${profitRobot}x + ${profitDrone}y`;
+            eqC1.innerText = `${c1.a}x + ${c1.b}y ≤ ${c1.c}`;
+            eqC2.innerText = `${c2.a}x + ${c2.b}y ≤ ${c2.c}`;
+        }
+
+        // Math to Screen mapping
+        function toScreenX(x) {
+            const graphWidth = width - MARGIN * 2;
+            return MARGIN + (x / GRID_MAX) * graphWidth;
+        }
+
+        function toScreenY(y) {
+            const graphHeight = height - MARGIN * 2;
+            return height - MARGIN - (y / GRID_MAX) * graphHeight;
+        }
+
+        function toMathX(sx) {
+            const graphWidth = width - MARGIN * 2;
+            return ((sx - MARGIN) / graphWidth) * GRID_MAX;
+        }
+
+        function toMathY(sy) {
+            const graphHeight = height - MARGIN * 2;
+            return ((height - MARGIN - sy) / graphHeight) * GRID_MAX;
+        }
+
+        // Draw the visual representation
+        function draw() {
+            ctx.clearRect(0, 0, width, height);
+
+            // 1. Draw Grid
+            ctx.strokeStyle = '#f1f5f9';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (let i = 0; i <= GRID_MAX; i++) {
+                // Vertical lines
+                ctx.moveTo(toScreenX(i), toScreenY(0));
+                ctx.lineTo(toScreenX(i), toScreenY(GRID_MAX));
+                // Horizontal lines
+                ctx.moveTo(toScreenX(0), toScreenY(i));
+                ctx.lineTo(toScreenX(GRID_MAX), toScreenY(i));
+            }
+            ctx.stroke();
+
+            // 2. Draw Feasible Region (Polygon dynamically from vertices)
+            ctx.fillStyle = 'rgba(34, 197, 94, 0.15)'; // Light green
+            ctx.beginPath();
+            if (vertices.length > 0) {
+                ctx.moveTo(toScreenX(vertices[0].x), toScreenY(vertices[0].y));
+                for(let i=1; i<vertices.length; i++) {
+                    ctx.lineTo(toScreenX(vertices[i].x), toScreenY(vertices[i].y));
+                }
+            }
+            ctx.closePath();
+            ctx.fill();
+
+            // Outline of feasible region
+            ctx.strokeStyle = '#22c55e';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // 3. Draw Constraint Lines
+            // C1 (Blue)
+            ctx.strokeStyle = 'rgba(59, 130, 246, 0.4)'; // Blue
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(toScreenX(0), toScreenY(c1.c / c1.b));
+            ctx.lineTo(toScreenX(c1.c / c1.a), toScreenY(0));
+            ctx.stroke();
+            
+            // C2 (Purple)
+            ctx.strokeStyle = 'rgba(168, 85, 247, 0.4)'; // Purple
+            ctx.beginPath();
+            ctx.moveTo(toScreenX(0), toScreenY(c2.c / c2.b));
+            ctx.lineTo(toScreenX(c2.c / c2.a), toScreenY(0));
+            ctx.stroke();
+            ctx.setLineDash([]); // Reset line dash
+
+            // 4. Draw Axes
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            // Y-axis
+            ctx.moveTo(toScreenX(0), toScreenY(GRID_MAX + 0.5));
+            ctx.lineTo(toScreenX(0), toScreenY(0));
+            // X-axis
+            ctx.lineTo(toScreenX(GRID_MAX + 0.5), toScreenY(0));
+            ctx.stroke();
+
+            // Axis Labels
+            ctx.fillStyle = '#64748b';
+            ctx.font = '12px Inter';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            for (let i = 0; i <= GRID_MAX; i++) {
+                if (i > 0) {
+                    ctx.fillText(i, toScreenX(i), toScreenY(0) + 8);
+                    ctx.fillText(i, toScreenX(0) - 15, toScreenY(i) - 6);
+                }
+            }
+            ctx.font = 'bold 14px Inter';
+            ctx.fillStyle = '#0f172a';
+            ctx.fillText('Robots (x)', toScreenX(GRID_MAX / 2), toScreenY(0) + 25);
+            
+            ctx.save();
+            ctx.translate(toScreenX(0) - 35, toScreenY(GRID_MAX / 2));
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText('Drones (y)', 0, 0);
+            ctx.restore();
+
+            // 5. Draw Objective/Isoprofit Line
+            const p = profitRobot * point.x + profitDrone * point.y;
+            ctx.strokeStyle = 'rgba(234, 179, 8, 0.6)'; // Yellow/Gold
+            ctx.lineWidth = 2;
+            ctx.setLineDash([10, 5]);
+            ctx.beginPath();
+            
+            if (profitDrone === 0) {
+                // Handle edge case where drone profit is 0 (vertical line)
+                if (profitRobot > 0) {
+                    const lineX = p / profitRobot;
+                    ctx.moveTo(toScreenX(lineX), toScreenY(-1));
+                    ctx.lineTo(toScreenX(lineX), toScreenY(11));
+                }
+            } else {
+                ctx.moveTo(toScreenX(-1), toScreenY((p - profitRobot*(-1))/profitDrone));
+                ctx.lineTo(toScreenX(11), toScreenY((p - profitRobot*11)/profitDrone));
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // 6. Draw User Point
+            const sx = toScreenX(point.x);
+            const sy = toScreenY(point.y);
+            
+            // Check if optimal
+            const isOptimal = Math.abs(point.x - optimalPoint.x) < 0.1 && Math.abs(point.y - optimalPoint.y) < 0.1;
+            const showOptimalFeedback = !isQuizMode || questionAnswered;
+
+            // Show actual optimal point if answered wrongly in quiz mode
+            if (isQuizMode && questionAnswered && !isOptimal) {
+                const optSx = toScreenX(optimalPoint.x);
+                const optSy = toScreenY(optimalPoint.y);
+                
+                // Distinct solution point
+                ctx.beginPath();
+                ctx.arc(optSx, optSy, 14, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(59, 130, 246, 0.3)'; // Blue highlight
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(optSx, optSy, 7, 0, Math.PI * 2);
+                ctx.fillStyle = '#3b82f6';
+                ctx.fill();
+                ctx.strokeStyle = 'white';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Solution label
+                ctx.fillStyle = '#1e40af';
+                ctx.font = 'bold 13px Inter';
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'bottom';
+                ctx.fillText(`Optimal: (${optimalPoint.x.toFixed(1)}, ${optimalPoint.y.toFixed(1)})`, optSx + 12, optSy - 12);
+            }
+
+            if (isOptimal && showOptimalFeedback) {
+                ctx.beginPath();
+                ctx.arc(sx, sy, 15, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(34, 197, 94, 0.3)';
+                ctx.fill();
+            }
+
+            ctx.beginPath();
+            ctx.arc(sx, sy, 8, 0, Math.PI * 2);
+            ctx.fillStyle = (isOptimal && showOptimalFeedback) ? '#22c55e' : (isQuizMode && questionAnswered && !isOptimal ? '#ef4444' : '#0f172a');
+            ctx.fill();
+            ctx.strokeStyle = 'white';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Point coordinates label
+            ctx.fillStyle = (isQuizMode && questionAnswered && !isOptimal) ? '#ef4444' : '#0f172a';
+            ctx.font = 'bold 12px Inter';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText(`(${point.x.toFixed(1)}, ${point.y.toFixed(1)})`, sx + 12, sy - 12);
+        }
+
+        function updateUI() {
+            // Round to 1 decimal place for display
+            const px = Math.round(point.x * 10) / 10;
+            const py = Math.round(point.y * 10) / 10;
+            
+            const val1 = c1.a * px + c1.b * py;
+            const val2 = c2.a * px + c2.b * py;
+            const profit = profitRobot * px + profitDrone * py;
+
+            const c1Valid = val1 <= c1.c + 0.01; // Tiny epsilon for floating point issues
+            const c2Valid = val2 <= c2.c + 0.01;
+            const allValid = c1Valid && c2Valid && px >= 0 && py >= 0;
+            
+            const isOptimal = Math.abs(px - optimalPoint.x) < 0.1 && Math.abs(py - optimalPoint.y) < 0.1 && allValid;
+
+            // Update text values
+            elX.innerText = px.toFixed(1);
+            elY.innerText = py.toFixed(1);
+            elC1.innerText = `${val1.toFixed(1)} / ${c1.c}`;
+            elC2.innerText = `${val2.toFixed(1)} / ${c2.c}`;
+            elProfit.innerText = `$${Math.round(profit)}`;
+
+            // Update colors based on validity
+            if (c1Valid) {
+                cardC1.className = "bg-blue-50 p-3 rounded-lg border border-blue-200 transition-colors";
+                elC1.className = "text-xl font-bold text-blue-800";
+            } else {
+                cardC1.className = "bg-red-50 p-3 rounded-lg border border-red-300 transition-colors";
+                elC1.className = "text-xl font-bold text-red-600";
+            }
+
+            if (c2Valid) {
+                cardC2.className = "bg-purple-50 p-3 rounded-lg border border-purple-200 transition-colors";
+                elC2.className = "text-xl font-bold text-purple-800";
+            } else {
+                cardC2.className = "bg-red-50 p-3 rounded-lg border border-red-300 transition-colors";
+                elC2.className = "text-xl font-bold text-red-600";
+            }
+
+            if (allValid) {
+                if (isQuizMode && !questionAnswered) {
+                    profitBanner.className = "bg-slate-900 text-white p-4 rounded-xl mb-6 flex justify-between items-center transition-all duration-300";
+                    statusText.innerText = "Valid Configuration";
+                    statusText.className = "text-sm font-medium text-slate-300";
+                    elProfit.className = "text-3xl font-bold math-font tracking-tight text-green-400";
+                } else if (isOptimal) {
+                    profitBanner.className = "bg-green-600 text-white p-4 rounded-xl mb-6 flex justify-between items-center transition-all duration-300 shadow-[0_0_20px_rgba(34,197,94,0.5)] scale-[1.02]";
+                    statusText.innerText = isQuizMode ? "CORRECT! Next in 3s..." : "⭐ OPTIMAL SOLUTION FOUND! ⭐";
+                    statusText.className = "text-sm font-bold text-white";
+                    elProfit.className = "text-4xl font-bold math-font tracking-tight text-white drop-shadow-md";
+                } else {
+                    profitBanner.className = "bg-slate-900 text-white p-4 rounded-xl mb-6 flex justify-between items-center transition-all duration-300";
+                    statusText.innerText = isQuizMode ? (questionAnswered ? "Incorrect! Solution shown." : "Valid Configuration") : "Valid Configuration";
+                    statusText.className = "text-sm font-medium text-slate-300";
+                    elProfit.className = "text-3xl font-bold math-font tracking-tight text-green-400";
+                }
+            } else {
+                profitBanner.className = "bg-red-900 text-white p-4 rounded-xl mb-6 flex justify-between items-center transition-all duration-300";
+                statusText.innerText = "Invalid! Constraints Broken";
+                statusText.className = "text-sm font-medium text-red-300";
+                elProfit.className = "text-3xl font-bold math-font tracking-tight text-red-400 line-through";
+            }
+        }
+
+        // Interaction handling
+        function getPointerPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            // Handle touch or mouse
+            let clientX, clientY;
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+            
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        function handleDown(e) {
+            if (isQuizMode && questionAnswered) return; // Lock interactions after submit
+
+            const pos = getPointerPos(e);
+            const scale = canvas.width / canvas.getBoundingClientRect().width;
+            // Adjust for scale
+            const mathX = toMathX(pos.x);
+            const mathY = toMathY(pos.y);
+
+            // Check distance to current point
+            const dx = mathX - point.x;
+            const dy = mathY - point.y;
+            // Radius of tolerance (roughly 1 unit in math space)
+            if (Math.sqrt(dx*dx + dy*dy) < 1.5) {
+                isDragging = true;
+                if(e.type === 'touchstart') e.preventDefault(); // Prevent scrolling
+            }
+        }
+
+        function handleMove(e) {
+            if (!isDragging) return;
+            if(e.type === 'touchmove') e.preventDefault();
+
+            const pos = getPointerPos(e);
+            let nx = toMathX(pos.x);
+            let ny = toMathY(pos.y);
+
+            // Clamp values
+            nx = Math.max(0, Math.min(nx, GRID_MAX));
+            ny = Math.max(0, Math.min(ny, GRID_MAX));
+
+            // Snap to grid lightly to make finding optimal easier
+            if (Math.abs(nx - Math.round(nx)) < 0.15) nx = Math.round(nx);
+            if (Math.abs(ny - Math.round(ny)) < 0.15) ny = Math.round(ny);
+
+            // Magnetic snap exactly to optimal point if very close (ONLY in Explore Mode)
+            if (!isQuizMode && Math.abs(nx - optimalPoint.x) < 0.3 && Math.abs(ny - optimalPoint.y) < 0.3) {
+                nx = optimalPoint.x; ny = optimalPoint.y;
+            }
+
+            point.x = nx;
+            point.y = ny;
+
+            draw();
+            updateUI();
+        }
+
+        function handleUp() {
+            isDragging = false;
+        }
+
+        // Event Listeners
+        canvas.addEventListener('mousedown', handleDown);
+        window.addEventListener('mousemove', handleMove);
+        window.addEventListener('mouseup', handleUp);
+
+        canvas.addEventListener('touchstart', handleDown, { passive: false });
+        window.addEventListener('touchmove', handleMove, { passive: false });
+        window.addEventListener('touchend', handleUp);
+
+        inputProfitRobot.addEventListener('input', (e) => {
+            profitRobot = parseInt(e.target.value);
+            valProfitRobot.innerText = profitRobot;
+            updateUITexts();
+            calculateOptimal();
+            draw();
+            updateUI();
+        });
+
+        inputProfitDrone.addEventListener('input', (e) => {
+            profitDrone = parseInt(e.target.value);
+            valProfitDrone.innerText = profitDrone;
+            updateUITexts();
+            calculateOptimal();
+            draw();
+            updateUI();
+        });
+
+        // Quiz Event Listeners
+        btnEnterQuiz.addEventListener('click', () => {
+            modal.classList.remove('hidden');
+            playerNameInput.focus();
+        });
+
+        btnCancelQuiz.addEventListener('click', () => {
+            modal.classList.add('hidden');
+        });
+
+        btnStartQuiz.addEventListener('click', () => {
+            const name = playerNameInput.value.trim();
+            if (!name) return;
+            
+            playerName = name;
+            correctAnswers = 0;
+            questionsAttempted = 0;
+            isQuizMode = true;
+            
+            modal.classList.add('hidden');
+            btnEnterQuiz.classList.add('hidden');
+            quizStats.classList.remove('hidden');
+            exploreSliders.classList.add('hidden');
+            exploreInstructions.classList.add('hidden');
+            quizActions.classList.remove('hidden');
+            modeDescription.innerText = "Drag the dot to the optimal coordinate that maximizes profit without breaking constraints, then submit!";
+            
+            displayPlayerName.innerText = playerName;
+            displayScore.innerText = `${correctAnswers} / ${questionsAttempted}`;
+            
+            btnSubmitAnswer.classList.remove('hidden');
+            btnNextQuestion.classList.add('hidden');
+
+            generateRandomProblem();
+            draw();
+            updateUI();
+        });
+
+        btnSubmitAnswer.addEventListener('click', () => {
+            if (questionAnswered) return;
+            
+            questionAnswered = true;
+            questionsAttempted++;
+            
+            const px = Math.round(point.x * 10) / 10;
+            const py = Math.round(point.y * 10) / 10;
+            
+            const val1 = c1.a * px + c1.b * py;
+            const val2 = c2.a * px + c2.b * py;
+            const allValid = val1 <= c1.c + 0.01 && val2 <= c2.c + 0.01 && px >= 0 && py >= 0;
+            const isOptimal = Math.abs(px - optimalPoint.x) < 0.1 && Math.abs(py - optimalPoint.y) < 0.1 && allValid;
+
+            if (isOptimal) {
+                correctAnswers++;
+                btnSubmitAnswer.classList.add('hidden');
+                btnNextQuestion.classList.add('hidden');
+                
+                // Auto-advance after 3 seconds
+                quizTimeout = setTimeout(() => {
+                    if (isQuizMode) btnNextQuestion.click();
+                }, 3000);
+            } else {
+                btnSubmitAnswer.classList.add('hidden');
+                btnNextQuestion.classList.remove('hidden');
+            }
+            displayScore.innerText = `${correctAnswers} / ${questionsAttempted}`;
+            
+            // Sync data to cloud immediately after scoring
+            syncScoreToCloud();
+            
+            draw(); // re-draw to show optimal feedback visually (green dot or solution)
+            updateUI();
+        });
+
+        btnNextQuestion.addEventListener('click', () => {
+            if (quizTimeout) {
+                clearTimeout(quizTimeout);
+                quizTimeout = null;
+            }
+            generateRandomProblem();
+            btnSubmitAnswer.classList.remove('hidden');
+            btnNextQuestion.classList.add('hidden');
+            draw();
+            updateUI();
+        });
+
+        btnExitQuiz.addEventListener('click', () => {
+            isQuizMode = false;
+            if (quizTimeout) {
+                clearTimeout(quizTimeout);
+                quizTimeout = null;
+            }
+            
+            btnEnterQuiz.classList.remove('hidden');
+            quizStats.classList.add('hidden');
+            exploreSliders.classList.remove('hidden');
+            exploreInstructions.classList.remove('hidden');
+            quizActions.classList.add('hidden');
+            modeDescription.innerText = "Find the optimal outcome in a mathematical model given a set of constraints.";
+            
+            // Reset to default explore problem
+            c1 = { a: 1, b: 1, c: 6 };
+            c2 = { a: 2, b: 1, c: 8 };
+            profitRobot = parseInt(inputProfitRobot.value);
+            profitDrone = parseInt(inputProfitDrone.value);
+            point = { x: 2, y: 2 };
+            questionAnswered = false;
+            
+            updateVertices();
+            calculateOptimal();
+            updateUITexts();
+            draw();
+            updateUI();
+        });
+
+        // Initial setup
+        setTimeout(() => {
+            updateVertices();
+            calculateOptimal();
+            updateUITexts();
+            resizeCanvas();
+            updateUI();
+        }, 100);
+
+    </script>
+</body>
+</html>
