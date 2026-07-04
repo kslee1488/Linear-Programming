@@ -5,6 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Linear Programming Explorer</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- KaTeX for LaTeX Math Rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
         body {
@@ -84,7 +89,7 @@
                             <input type="range" id="input-profit-drone" min="0" max="100" value="20" class="w-full accent-indigo-600">
                         </div>
                     </div>
-                    <p class="math-font text-indigo-600 bg-indigo-50 p-2 rounded text-center" id="equation-profit">P = 30x + 20y</p>
+                    <div class="text-indigo-700 bg-indigo-50 p-2 rounded text-center text-lg" id="equation-profit"></div>
                 </div>
 
                 <div>
@@ -92,15 +97,15 @@
                     <ul class="text-sm text-slate-700 space-y-3">
                         <li>
                             <strong class="text-blue-600">1. Resource A (Blue):</strong><br>
-                            <span class="math-font bg-blue-50 px-2 py-1 rounded inline-block mt-1" id="eq-c1">1x + 1y ≤ 6</span>
+                            <span class="bg-blue-50 px-2 py-1 rounded inline-block mt-1 text-blue-900" id="eq-c1"></span>
                         </li>
                         <li>
                             <strong class="text-purple-600">2. Resource B (Purple):</strong><br>
-                            <span class="math-font bg-purple-50 px-2 py-1 rounded inline-block mt-1" id="eq-c2">2x + 1y ≤ 8</span>
+                            <span class="bg-purple-50 px-2 py-1 rounded inline-block mt-1 text-purple-900" id="eq-c2"></span>
                         </li>
                         <li>
                             <strong class="text-slate-500">3. Physical Reality:</strong> Can't make negative toys.<br>
-                            <span class="math-font bg-slate-100 px-2 py-1 rounded inline-block mt-1">x ≥ 0, y ≥ 0</span>
+                            <span class="bg-slate-100 px-2 py-1 rounded inline-block mt-1 text-slate-800" id="eq-c3"></span>
                         </li>
                     </ul>
                 </div>
@@ -199,6 +204,7 @@
         const btnExitQuiz = document.getElementById('btn-exit-quiz');
         const eqC1 = document.getElementById('eq-c1');
         const eqC2 = document.getElementById('eq-c2');
+        const eqC3 = document.getElementById('eq-c3');
         const modeDescription = document.getElementById('mode-description');
 
         // Canvas setup for high-DPI displays
@@ -374,9 +380,19 @@
         }
 
         function updateUITexts() {
-            equationProfit.innerText = `P = ${profitRobot}x + ${profitDrone}y`;
-            eqC1.innerText = `${c1.a}x + ${c1.b}y ≤ ${c1.c}`;
-            eqC2.innerText = `${c2.a}x + ${c2.b}y ≤ ${c2.c}`;
+            // Helper to format coefficients nicely (e.g. drop the '1' in front of a variable)
+            const formatTerm = (coef, varName) => coef === 1 ? varName : `${coef}${varName}`;
+            
+            const term1C1 = formatTerm(c1.a, 'x');
+            const term2C1 = formatTerm(c1.b, 'y');
+            const term1C2 = formatTerm(c2.a, 'x');
+            const term2C2 = formatTerm(c2.b, 'y');
+
+            // Render equations using KaTeX
+            katex.render(`P = ${profitRobot}x + ${profitDrone}y`, equationProfit, {throwOnError: false});
+            katex.render(`${term1C1} + ${term2C1} \\leq ${c1.c}`, eqC1, {throwOnError: false});
+            katex.render(`${term1C2} + ${term2C2} \\leq ${c2.c}`, eqC2, {throwOnError: false});
+            katex.render(`x \\geq 0, \\; y \\geq 0`, eqC3, {throwOnError: false});
         }
 
         // Math to Screen mapping
